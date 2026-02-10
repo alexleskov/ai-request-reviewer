@@ -47,9 +47,7 @@ const Index = () => {
       <header className="border-b border-border">
         <div className="container max-w-3xl py-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <FileSearch className="h-5 w-5 text-primary-foreground" />
-            </div>
+            
             <div>
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
                 Авто-ревью запросов в продукт от клиентов и пользователей
