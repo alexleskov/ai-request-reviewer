@@ -54,7 +54,7 @@ const Index = () => {
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
                 Авто-ревью запросов в продукт от клиентов и пользователей
               </h1>
-              <p className="text-sm text-muted-foreground">ИИ-помощник для менеджеров</p>
+              <p className="text-sm text-muted-foreground">Сырой запрос от клиента/пользователя → Анализ и ревью за 5 секунд → Структурированное описание запроса с выделением сути: ключевой проблемы/потребности и вопросами требующих уточнения для предметного обсуждения запроса в команде.</p>
             </div>
           </div>
         </div>
