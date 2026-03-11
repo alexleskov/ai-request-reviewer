@@ -106,7 +106,7 @@ serve(async (req) => {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("OpenAI API error:", response.status, errorText);
+      console.error("AI Gateway error:", response.status, errorText);
       return new Response(
         JSON.stringify({ error: "Ошибка обработки. Попробуйте позже." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
