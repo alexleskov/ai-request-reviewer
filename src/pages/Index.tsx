@@ -127,7 +127,7 @@ const Index = () => {
       <footer className="border-t border-border mt-auto">
         <div className="container max-w-3xl py-4">
           <p className="text-xs text-muted-foreground text-center">
-            Анализ выполняется с помощью ИИ · Данные не сохраняются
+            Анализ выполняется с помощью ИИ (OpenAI, gpt-4o-mini) · Данные не сохраняются
           </p>
         </div>
       </footer>
