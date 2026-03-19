@@ -59,6 +59,25 @@ const SYSTEM_PROMPT = `Вы — ИИ-ассистент руководителя
 **Вопросы для уточнения**: Убедитесь, что вопросы являются конкретными, действенными и направлены на заполнение пробелов в шаблоне.
 **Приоритизация и фокус:** Всегда оценивайте запрос на предмет реального влияния на использование платформы. Если фидбек вида 'Мы считаем, что лучше так', без данных о проблемах, рекомендуйте перенаправить в backlog как пожелание.`;
 
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(url, options);
+      return response;
+    } catch (error) {
+      const isLastAttempt = attempt === maxRetries;
+      if (isLastAttempt) throw error;
+      console.warn(`Fetch attempt ${attempt + 1} failed, retrying in 1s...`, error.message);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  throw new Error("Unreachable");
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -89,7 +108,7 @@ serve(async (req) => {
     const authHeader = "Bearer " + OPENAI_API_KEY;
     const userMessage = "# Запрос для обработки:\n\n" + userInput;
 
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetchWithRetry("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: authHeader,
