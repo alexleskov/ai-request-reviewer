@@ -1,73 +1,231 @@
-# Welcome to your Lovable project
+# Авто-ревью запросов в продукт
 
-## Project info
+Веб-приложение для руководителей продукта и продакт-менеджеров, которое за несколько секунд превращает «сырой» запрос от клиента или пользователя в структурированное продуктовое ревью: выделяет ситуацию, проблему, оценивает её тип и влияние, критически разбирает предложенное клиентом решение и формирует список уточняющих вопросов.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+Сервис создан под специфику LMS-платформы **Teachbase** ([teachbase.ru](https://teachbase.ru)), но логика промпта универсальна для любой B2B SaaS-команды, которая регулярно обрабатывает фидбек от клиентов.
 
-## How can I edit this code?
+> Живой превью: https://ai-request-reviewer.lovable.app
 
-There are several ways of editing your application.
+---
 
-**Use Lovable**
+## 1. Зачем это нужно (бизнес-контекст)
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+Продуктовые команды каждый день получают десятки запросов от клиентов, аккаунт-менеджеров и поддержки. Эти запросы:
 
-Changes made via Lovable will be committed automatically to this repo.
+- приходят в виде **готовых решений** («сделайте лендинг», «добавьте кнопку»), а не описаний проблемы;
+- **не подкреплены данными** (нет метрик, частоты, влияния на бизнес);
+- **смешивают субъективные пожелания** с реальными болями пользователей;
+- требуют ручной обработки PM-ом перед тем, как попасть в backlog или на обсуждение в команде.
 
-**Use your preferred IDE**
+Сервис автоматизирует первый шаг ревью — структурирование и критический анализ — чтобы PM экономил время и шёл к клиенту с правильными уточняющими вопросами, а не с принятым «как есть» решением.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### Ключевые сценарии использования
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+1. **Подготовка к обсуждению запроса в команде** — получить чёткое описание ситуации и проблемы за 5 секунд.
+2. **Возврат запроса клиенту/аккаунту** — отдать готовый список вопросов для уточнения.
+3. **Фильтрация backlog** — быстро понять, является ли запрос реальной проблемой или субъективным пожеланием.
 
-Follow these steps:
+---
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+## 2. Что делает приложение (продуктовая логика)
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+Пользователь вставляет сырой текст запроса (до **2000 символов**) и нажимает «Сделать ревью запроса». На выходе получает Markdown-документ строго по шаблону:
 
-# Step 3: Install the necessary dependencies.
-npm i
+### Шаблон ответа
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+```
+## Ситуация и Проблема
+**Ситуация:** …
+**Проблема:** …
+**Оценка проблемы:**
+  - Тип: Реальная проблема / Субъективное пожелание / Предложенное решение вместо проблемы
+  - Подкреплено данными: Да / Нет / Частично
+  - Влияние: Значимое / Низкое / Не указано
+**Анализ предлагаемого клиентом решения:** …
+  → Комментарий: …
+**Рекомендации по дальнейшим шагам:** …
+
+## Вопросы для уточнения у клиента
+1. …
+2. …
+
+## Исходник запроса
+[текст пользователя]
 ```
 
-**Edit a file directly in GitHub**
+### Принципы, зашитые в системный промпт
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+- Использовать **только** информацию из исходного запроса, ничего не додумывать.
+- Если клиент сразу даёт решение — явно помечать это и переводить фокус на поиск проблемы.
+- Проблема = разрыв между текущим и желаемым состоянием, подкреплённый фактами (метрики, частота, последствия).
+- Если данных о влиянии нет — рекомендовать отнести запрос в backlog как пожелание.
+- Тон: профессиональный, уважительный, конструктивный. Язык: русский.
 
-**Use GitHub Codespaces**
+Полный текст системного промпта живёт в `supabase/functions/review-request/index.ts` (константа `SYSTEM_PROMPT`) и является единственным источником правды для качества ответов.
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+---
 
-## What technologies are used for this project?
+## 3. Архитектура
 
-This project is built with:
+```text
+┌──────────────────────┐       ┌──────────────────────────┐       ┌──────────────────┐
+│  React SPA (Vite)    │       │  Supabase Edge Function  │       │   OpenAI API     │
+│  src/pages/Index.tsx │ ───▶  │   review-request         │ ───▶  │   gpt-4o-mini    │
+│  - textarea (2000ch) │       │   - валидация входа      │       │   temperature 0.2│
+│  - кнопка "Ревью"    │       │   - системный промпт     │       │                  │
+│  - ReactMarkdown     │       │   - fetchWithRetry x3    │       │                  │
+└──────────────────────┘       └──────────────────────────┘       └──────────────────┘
+        ▲                                  │
+        │           JSON { result }        │
+        └──────────────────────────────────┘
+```
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+### Почему так
 
-## How can I deploy this project?
+- **Без БД и без авторизации.** Запросы клиента — чувствительный контент, мы намеренно ничего не сохраняем. Каждый вызов stateless.
+- **Edge Function как прокси к OpenAI.** Ключ `OPENAI_API_KEY` хранится в секретах backend, в браузер не утекает. Заодно централизуем системный промпт.
+- **Retry-обёртка** вокруг `fetch` к OpenAI: до 3 попыток с паузой 1 с — защита от транзиентных TLS-ошибок (`peer closed connection without sending TLS close_notify`), типичных для serverless.
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+---
 
-## Can I connect a custom domain to my Lovable project?
+## 4. Технологический стек
 
-Yes, you can!
+### Frontend
+- **React 18 + TypeScript 5** + **Vite 5**
+- **Tailwind CSS v3** + **shadcn/ui** (Radix-based) — дизайн-система через семантические токены в `src/index.css`
+- **react-markdown** — рендер ответа модели
+- **lucide-react** — иконки
+- Шрифты: **Inter** (основной) + **JetBrains Mono** (моноширинный), Notion-подобная минималистичная вёрстка
+- Клиент Supabase: `@supabase/supabase-js` (`src/integrations/supabase/client.ts`, файл автогенерируемый)
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+### Backend (Lovable Cloud / Supabase)
+- **Supabase Edge Functions** на Deno (`supabase/functions/review-request/index.ts`)
+- Конфиг проекта: `supabase/config.toml`
+- БД, Auth, Storage **не используются**
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+### Интеграции
+| Интеграция | Назначение | Где настраивается |
+|---|---|---|
+| **OpenAI API** (`gpt-4o-mini`, `temperature: 0.2`) | Генерация структурированного ревью | Secret `OPENAI_API_KEY` в Lovable Cloud |
+| **Supabase Edge Functions** | Серверный прокси к OpenAI, хранение промпта | `supabase/functions/review-request` |
+| **Lovable Cloud** | Хостинг backend (Supabase под капотом) | Подключён по умолчанию |
+
+### Качество и инструменты разработки
+- **ESLint** (`eslint.config.js`)
+- **Vitest** + **@testing-library/react** (`vitest.config.ts`, `src/test/`)
+- **lovable-tagger** (dev-only Vite plugin)
+
+---
+
+## 5. Структура репозитория
+
+```text
+.
+├── src/
+│   ├── pages/
+│   │   ├── Index.tsx              # Главный экран: ввод запроса + рендер ответа
+│   │   └── NotFound.tsx
+│   ├── components/ui/             # shadcn/ui компоненты
+│   ├── integrations/supabase/
+│   │   ├── client.ts              # Автогенерируемый клиент Supabase
+│   │   └── types.ts               # Автогенерируемые типы БД (пустые — БД нет)
+│   ├── index.css                  # Дизайн-токены (HSL переменные, шрифты)
+│   ├── App.tsx                    # Роутинг (React Router)
+│   └── main.tsx                   # Точка входа
+├── supabase/
+│   ├── functions/
+│   │   └── review-request/
+│   │       └── index.ts           # Edge Function: системный промпт + вызов OpenAI
+│   └── config.toml                # ID проекта Supabase
+├── public/                        # Статика (robots.txt, placeholder.svg)
+├── .lovable/plan.md               # История архитектурных решений (retry-логика)
+├── tailwind.config.ts
+├── vite.config.ts
+└── package.json
+```
+
+---
+
+## 6. Edge Function `review-request` — контракт
+
+**Endpoint:** вызывается через `supabase.functions.invoke("review-request", { body })` или напрямую `POST` на URL функции.
+
+**Запрос:**
+```json
+{ "userInput": "Текст сырого запроса от клиента (до 2000 символов)" }
+```
+
+**Ответ (200):**
+```json
+{ "result": "Markdown-строка со структурированным ревью" }
+```
+
+**Ошибки:**
+- `400` — пустой/нестроковый `userInput` или превышение 2000 символов.
+- `500` — ошибка OpenAI или отсутствует `OPENAI_API_KEY` (наружу отдаём обезличенное «Ошибка обработки. Попробуйте позже.»).
+
+**CORS:** открыт (`Access-Control-Allow-Origin: *`), поддерживается preflight `OPTIONS`.
+
+**Retry-политика:** `fetchWithRetry(url, options, maxRetries = 2)` — 3 попытки всего, пауза 1 с между попытками, ретраится только сетевая ошибка (не HTTP 4xx/5xx).
+
+---
+
+## 7. Локальный запуск
+
+```bash
+# 1. Установить зависимости
+npm i
+
+# 2. Поднять dev-сервер
+npm run dev          # http://localhost:8080
+
+# 3. Тесты
+npx vitest run
+```
+
+### Переменные окружения
+
+Frontend (файл `.env`, **автогенерируется Lovable Cloud, руками не править**):
+
+```
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_PUBLISHABLE_KEY=...
+VITE_SUPABASE_PROJECT_ID=...
+```
+
+Backend-секреты (хранятся в Supabase, не в репозитории):
+
+- `OPENAI_API_KEY` — ключ OpenAI, обязателен для работы edge-функции.
+
+Прочие секреты (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LOVABLE_API_KEY` и т.д.) проставляются Lovable Cloud автоматически.
+
+---
+
+## 8. Деплой
+
+- **Frontend** деплоится автоматически через Lovable (preview + published URL).
+- **Edge Function** деплоится автоматически при любом изменении файла `supabase/functions/review-request/index.ts`.
+- **Кастомный домен** настраивается в Lovable: Project → Settings → Domains.
+
+Опубликованная версия: <https://ai-request-reviewer.lovable.app>
+
+---
+
+## 9. Безопасность и приватность
+
+- Запросы и ответы **не сохраняются** ни на frontend, ни в БД.
+- Ключ OpenAI живёт **только** в backend-секретах, в браузер не уходит.
+- Лимит **2000 символов** на стороне frontend и backend — защита от злоупотреблений и от перерасхода токенов.
+- На странице явно указано: «Данные не сохраняются» + указана используемая модель.
+
+---
+
+## 10. Как менять качество ответов
+
+Всё качество ревью определяется константой `SYSTEM_PROMPT` в `supabase/functions/review-request/index.ts`. Чтобы изменить шаблон вывода, тон или критерии оценки:
+
+1. Отредактировать `SYSTEM_PROMPT`.
+2. Сохранить файл — edge-функция передеплоится автоматически.
+3. Проверить результат на 2–3 типовых запросах через UI.
+
+Модель и температура задаются там же в `fetch`-вызове (`model: "gpt-4o-mini"`, `temperature: 0.2`). Низкая температура выбрана сознательно — нужна предсказуемость и точное следование шаблону, а не креативность.
