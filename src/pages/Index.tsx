@@ -31,7 +31,8 @@ const Index = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "gpt-4o-mini",
+          model: "gpt-6-luna",
+          reasoning_effort: "none",
           temperature: 0.2,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
@@ -55,6 +56,11 @@ const Index = () => {
 
       if (data?.error?.code === "unsupported_country_region_territory") {
         setError("Ассистент недоступен из вашей текущей сети. Включите VPN и повторите попытку.");
+        return;
+      }
+
+      if (response.status === 404 || data?.error?.code === "model_not_found") {
+        setError("Модель GPT-6 Luna недоступна для вашего аккаунта OpenAI. Убедитесь, что на аккаунте включён платный доступ к API и новым моделям.");
         return;
       }
 
