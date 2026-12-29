@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import { SYSTEM_PROMPT } from "@/lib/prompt";
 
 const MAX_CHARS = 2000;
-const STORAGE_KEY = "review_password";
+const STORAGE_KEY = "review_password_kimi";
 
 const Index = () => {
   const [password, setPassword] = useState(() => localStorage.getItem(STORAGE_KEY) ?? "");
@@ -24,16 +24,15 @@ const Index = () => {
     setIsLoading(true);
 
     try {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      const response = await fetch("https://api.moonshot.ai/v1/chat/completions", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${cleanPassword}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "gpt-6-luna",
-          reasoning_effort: "none",
-          temperature: 0.2,
+          model: "kimi-k3.2-flash",
+          reasoning_effort: "low",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: "# Запрос для обработки:\n\n" + input.trim() },
@@ -41,26 +40,22 @@ const Index = () => {
         }),
       });
 
-      if (response.status === 401) {
+      const data = await response.json().catch(() => null);
+      const errMsg = String(data?.error?.message ?? "").toLowerCase();
+
+      if (errMsg.includes("balance") || errMsg.includes("insufficient") || errMsg.includes("余额")) {
+        setError("Закончился баланс на аккаунте сервиса. Пополните баланс и повторите попытку.");
+        return;
+      }
+
+      if (response.status === 401 || data?.error?.type === "invalid_authentication_error") {
         localStorage.removeItem(STORAGE_KEY);
         setError("Неверный пароль. Проверьте пароль и попробуйте ещё раз.");
         return;
       }
 
       if (response.status === 429) {
-        setError("Слишком много запросов или исчерпан лимит. Попробуйте позже.");
-        return;
-      }
-
-      const data = await response.json();
-
-      if (data?.error?.code === "unsupported_country_region_territory") {
-        setError("Ассистент недоступен из вашей текущей сети. Включите VPN и повторите попытку.");
-        return;
-      }
-
-      if (response.status === 404 || data?.error?.code === "model_not_found") {
-        setError("Модель GPT-6 Luna недоступна для вашего аккаунта OpenAI. Убедитесь, что на аккаунте включён платный доступ к API и новым моделям.");
+        setError("Слишком много запросов подряд. Подождите минуту и попробуйте ещё раз.");
         return;
       }
 
@@ -72,7 +67,7 @@ const Index = () => {
       localStorage.setItem(STORAGE_KEY, cleanPassword);
       setResult(data.choices?.[0]?.message?.content || "Не удалось получить результат.");
     } catch {
-      setError("Не удалось подключиться к ассистенту. Проверьте интернет или включите VPN и повторите попытку.");
+      setError("Не удалось подключиться к ассистенту. Проверьте интернет и повторите попытку.");
     } finally {
       setIsLoading(false);
     }
