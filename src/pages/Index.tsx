@@ -135,7 +135,21 @@ const Index = () => {
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">Пароль хранится только в вашем браузере.</p>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>Пароль хранится только в вашем браузере.</p>
+            <p>
+              Сам пароль записан на{" "}
+              <a
+                href="https://wiki.yandex.ru/homepage/processy/akkaun/prostranstvo-dlja-vedenija-zadach-klientov/#primer-zagolovka-k-zadache"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-foreground"
+              >
+                странице в Яндекс Wiki
+              </a>{" "}
+              (для открытия нужен доступ к пространству).
+            </p>
+          </div>
         </section>
 
         <section className="space-y-3">
